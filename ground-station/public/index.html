@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ground station</title>
+    <style>
+      :root {
+        --bg: #0f1419;
+        --panel: #182029;
+        --line: #2a3542;
+        --text: #e6edf3;
+        --muted: #8b98a5;
+        --ok: #3fb950;
+        --warn: #d29922;
+        --bad: #f85149;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.4 system-ui, "Segoe UI", sans-serif;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 16px;
+      }
+      h2 {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        margin: 0 0 10px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 14px;
+        min-width: 0;
+      }
+      .wide {
+        grid-column: 1 / -1;
+      }
+      @media (max-width: 800px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .chain {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .node {
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        text-align: center;
+      }
+      .node small {
+        display: block;
+        color: var(--muted);
+      }
+      .link {
+        width: 40px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--bad);
+        position: relative;
+      }
+      .link.up {
+        background: var(--ok);
+      }
+      .link span {
+        position: absolute;
+        top: 6px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 11px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+
+      .armstate {
+        font-size: 44px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+      }
+      .armstate.ARMED {
+        color: var(--bad);
+      }
+      .armstate.SAFE {
+        color: var(--ok);
+      }
+      .armstate.UNKNOWN {
+        color: var(--muted);
+      }
+      .muted {
+        color: var(--muted);
+      }
+
+      .controls {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 12px;
+      }
+      button {
+        font: inherit;
+        font-weight: 700;
+        padding: 14px 20px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--line);
+        color: var(--text);
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+      #disarm {
+        background: var(--ok);
+        border-color: var(--ok);
+        color: #06210d;
+        flex: 1 1 160px;
+        font-size: 18px;
+      }
+      #arm {
+        background: var(--bad);
+        border-color: var(--bad);
+        color: #fff;
+        flex: 1 1 160px;
+        font-size: 18px;
+      }
+      #unlock.on {
+        background: var(--warn);
+        color: #1d1400;
+      }
+      #error {
+        color: var(--bad);
+        min-height: 1.4em;
+        margin-top: 8px;
+      }
+
+      .tablewrap {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--line);
+        white-space: nowrap;
+      }
+      th {
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .pill {
+        padding: 2px 8px;
+        border-radius: 10px;
+        font-size: 12px;
+        background: var(--line);
+      }
+      .pill.OK {
+        background: rgba(63, 185, 80, 0.2);
+        color: var(--ok);
+      }
+      .pill.sent {
+        background: rgba(210, 153, 34, 0.2);
+        color: var(--warn);
+      }
+      .pill.bad {
+        background: rgba(248, 81, 73, 0.2);
+        color: var(--bad);
+      }
+
+      #log {
+        font: 12px/1.5 ui-monospace, Consolas, monospace;
+        max-height: 320px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      #log .t {
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Ground station</h1>
+
+    <div class="grid">
+      <div class="panel wide">
+        <h2>Chain</h2>
+        <div class="chain">
+          <div class="node">Pi<small>this server</small></div>
+          <div class="link" id="l1"><span>USB</span></div>
+          <div class="node">#1<small id="mac1">station</small></div>
+          <div class="link" id="l2"><span>ESP-NOW</span></div>
+          <div class="node">Rocket<small>arming node</small></div>
+          <div class="link up" id="l3"><span>wire</span></div>
+          <div class="node">Arming PCBs<small id="fb">no feedback</small></div>
+        </div>
+        <div class="muted" id="serial" style="margin-top: 22px"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Rocket</h2>
+        <div class="armstate UNKNOWN" id="armstate">UNKNOWN</div>
+        <div class="controls">
+          <button id="disarm">DISARM</button>
+        </div>
+        <div class="controls">
+          <button id="unlock">Unlock arming</button>
+          <button id="arm" disabled>ARM</button>
+        </div>
+        <div id="error"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Commands</h2>
+        <div class="tablewrap">
+          <table>
+            <thead>
+              <tr><th>Time</th><th>Cmd</th><th>Result</th><th>Tries</th><th>ms</th></tr>
+            </thead>
+            <tbody id="cmds"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel wide">
+        <h2>Log</h2>
+        <div id="log"></div>
+      </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      const socket = io();
+      const $ = (id) => document.getElementById(id);
+      let state = null;
+      let commands = [];
+      let unlockEnd = 0;
+
+      const time = (t) => new Date(t).toLocaleTimeString();
+
+      function renderState() {
+        if (!state) return;
+        $('l1').classList.toggle('up', state.link1);
+        $('l2').classList.toggle('up', state.link2);
+        $('mac1').textContent =
+          state.switchesTotal === null ? state.mac1 || 'station' : `switches ${state.switchesOn}/${state.switchesTotal} ON`;
+        $('fb').textContent = state.feedback === null ? 'no feedback' : state.feedback ? 'reports ARMED' : 'reports SAFE';
+        $('serial').textContent = state.serial.open
+          ? `#1 on ${state.serial.path}`
+          : `#1 not connected (${state.serial.path}${state.serial.error ? ': ' + state.serial.error : ''})`;
+
+        const label = state.armed === null ? 'UNKNOWN' : state.armed ? 'ARMED' : 'SAFE';
+        $('armstate').textContent = label;
+        $('armstate').className = 'armstate ' + label;
+
+        const chainUp = state.link1 && state.link2 && state.switchesTotal !== null && state.switchesOn === state.switchesTotal;
+        const left = Math.max(0, Math.ceil((unlockEnd - Date.now()) / 1000));
+        $('unlock').classList.toggle('on', left > 0);
+        $('unlock').textContent = left > 0 ? `Unlocked ${left}s (lock)` : 'Unlock arming';
+        $('unlock').disabled = !chainUp && left === 0;
+        $('arm').disabled = !(chainUp && left > 0);
+        $('disarm').disabled = !state.serial.open;
+      }
+
+      function renderCommands() {
+        $('cmds').innerHTML = commands
+          .map((c) => {
+            const cls = c.status === 'OK' ? 'OK' : c.status === 'sent' ? 'sent' : 'bad';
+            return `<tr><td>${time(c.sent)}</td><td>${c.cmd}</td><td><span class="pill ${cls}">${c.status}</span></td>
+              <td>${c.tries || ''}</td><td>${c.rtt ?? ''}</td></tr>`;
+          })
+          .join('');
+      }
+
+      function addLog(e) {
+        const div = document.createElement('div');
+        const t = document.createElement('span');
+        t.className = 't';
+        t.textContent = `${time(e.time)} ${e.node.padEnd(6)} `;
+        div.append(t, e.text);
+        const log = $('log');
+        const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 5;
+        log.append(div);
+        while (log.childNodes.length > 300) log.firstChild.remove();
+        if (atBottom) log.scrollTop = log.scrollHeight;
+      }
+
+      socket.on('snapshot', (s) => {
+        state = s.state;
+        unlockEnd = Date.now() + state.unlockMs;
+        commands = s.commands;
+        $('log').innerHTML = '';
+        s.log.forEach(addLog);
+        renderState();
+        renderCommands();
+      });
+      socket.on('state', (s) => {
+        state = s;
+        unlockEnd = Date.now() + s.unlockMs;
+        renderState();
+      });
+      socket.on('command', (c) => {
+        const i = commands.findIndex((x) => x.id === c.id);
+        if (i >= 0) commands[i] = c;
+        else commands.unshift(c);
+        commands = commands.slice(0, 50);
+        renderCommands();
+      });
+      socket.on('log', addLog);
+      socket.on('cmdError', (msg) => {
+        $('error').textContent = msg;
+        setTimeout(() => ($('error').textContent = ''), 4000);
+      });
+      socket.on('disconnect', () => {
+        $('error').textContent = 'Lost connection to the Pi';
+        $('l1').classList.remove('up');
+      });
+      socket.on('connect', () => ($('error').textContent = ''));
+
+      $('disarm').onclick = () => socket.emit('command', 'DISARM');
+      $('arm').onclick = () => socket.emit('command', 'ARM');
+      $('unlock').onclick = () => socket.emit(unlockEnd > Date.now() ? 'lock' : 'unlock');
+
+      setInterval(renderState, 500);   // unlock countdown
+    </script>
+  </body>
+</html>

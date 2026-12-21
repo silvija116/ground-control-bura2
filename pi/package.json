@@ -1,0 +1,16 @@
+{
+  "name": "rocket-telemetry",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rocket telemetry server for the Raspberry Pi ground station",
+  "main": "ground_server.js",
+  "scripts": {
+    "start": "./start_telemetry.sh"
+  },
+  "dependencies": {
+    "chart.js": "4.4.1",
+    "serialport": "^12.0.0",
+    "socket.io": "^4.7.5",
+    "socket.io-client": "^4.7.5"
+  }
+}
